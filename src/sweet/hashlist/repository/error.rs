@@ -3,7 +3,10 @@ use std::{fmt, path::PathBuf};
 use glacier_commons::game::GlacierGame;
 use thiserror::Error;
 
-use crate::sweet::hashlist::{GameSet, HashKind};
+use crate::sweet::{
+    game_name,
+    hashlist::{GameSet, HashKind},
+};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum EntryProblemKind {
@@ -48,7 +51,7 @@ pub enum RepositoryError {
         source: serde_json::Error,
     },
 
-    #[error("no {kind} file for {game}")]
+    #[error("no {kind} file for {}", game_name(*.game))]
     NoFile { game: GlacierGame, kind: HashKind },
 
     /// Everything wrong with the repository, all at once.
