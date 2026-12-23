@@ -22,7 +22,7 @@ use tonytools::{
         dlge::SweetDialogEvent,
         hashlist::{
             repository::{HashListRepository, RepositoryError},
-            HashKind, SweetHashList,
+            GameSet, HashKind, SweetHashList,
         },
         locr::LocalizedTextResource,
         parse_game, report, retail_languages, SweetContext, SweetError, SweetOptions,
@@ -225,8 +225,9 @@ enum HashesCommand {
     Add {
         repository: PathBuf,
 
-        #[arg(value_parser = parse_game)]
-        game: GlacierGame,
+        /// H1, H2, H3, or KNT. WOA can be used to add to H1, H2, and H3 at once.
+        #[arg(value_name = "GAME", value_parser = game_set)]
+        games: GameSet,
 
         /// soundtag, switch, or line
         #[arg(value_parser = hash_kind)]
@@ -769,11 +770,21 @@ fn scan_resource(
     }
 }
 
+/// Parses a game as [`parse_game`] does, or `WOA` for H1, H2 and H3.
+fn game_set(s: &str) -> Result<GameSet, String> {
+    if s.eq_ignore_ascii_case("WOA") {
+        return Ok(GameSet::WOA);
+    }
+    parse_game(s)
+        .map(GameSet::single)
+        .map_err(|e| format!("{e}, or WOA for H1, H2 and H3"))
+}
+
 fn run_hashes(command: HashesCommand) -> CliResult<ExitCode> {
     match command {
         HashesCommand::Add {
             repository,
-            game,
+            games,
             kind,
             names,
         } => {
@@ -787,26 +798,41 @@ fn run_hashes(command: HashesCommand) -> CliResult<ExitCode> {
                 .filter(|name| !name.is_empty())
                 .collect();
 
-            let report = repo.add_names(game, kind, names.iter().copied())?;
-            for collision in &report.collisions {
-                eprintln!("warning: {kind} {collision}");
+            let mut reports = Vec::new();
+            let mut done = GameSet::EMPTY;
+            for game in games.iter() {
+                // Games can share a file, which only needs adding to once.
+                if done.contains(game) {
+                    continue;
+                }
+                let file_games = repo.file(game, kind)?.file.games();
+                done |= file_games;
+
+                let report = repo.add_names(game, kind, names.iter().copied())?;
+                for collision in &report.collisions {
+                    eprintln!("warning: {file_games}: {kind} {collision}");
+                }
+
+                reports.push((game, file_games, report));
             }
 
             for path in repo.save()? {
                 println!("Updated {}", path.display());
             }
 
-            println!(
-                "Named {} {kind} hashes from {} names ({} not in the repository, {} already \
-                 named, {} collisions).",
-                report.named,
-                names.len(),
-                report.not_in_file,
-                report.already_named,
-                report.collisions.len()
-            );
+            for (game, file_games, report) in reports {
+                println!(
+                    "{file_games}: named {} {kind} hashes from {} names ({} not in the \
+                    repository, {} already named, {} collisions).",
+                    report.named,
+                    names.len(),
+                    report.not_in_file,
+                    report.already_named,
+                    report.collisions.len()
+                );
 
-            print_file_progress(&repo, &repository, game, kind)?;
+                print_file_progress(&repo, &repository, game, kind)?;
+            }
         }
         HashesCommand::Find {
             repository,
