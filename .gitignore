@@ -10,12 +10,12 @@ target/
 *.pdb
 *.TEXT
 *.hmla
+*.g2sw
 *.LOCR
 *.RTLV
 *.DLGE
 *.CLNG
 *.json
-!package.json
 *.DITL
 *.tga
 *.text
@@ -25,5 +25,6 @@ target/
 *.png
 *.dds
 
-.yarn
-node_modules
+*.hexpat
+*.bak
+.legacy/

@@ -2,7 +2,8 @@ name: Build
 
 on:
   push:
-    branches: [ master ]
+    branches: [ master, v2 ]
+    tags: ["[0-9]+.[0-9]+.[0-9]+*"]
   pull_request:
     branches: [ master ]
   workflow_dispatch:
@@ -11,40 +12,29 @@ jobs:
   build-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
 
       - uses: Swatinem/rust-cache@v2
 
-      - uses: actions/cache@v5
-        id: yarn-cache
-        with:
-          path: .yarn/cache
-          key: ${{ runner.os }}-yarn-${{ hashFiles('**/yarn.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-yarn-
-
-      - name: Install dependencies
-        run: yarn install
-
-      - name: Build hmlanguagetools-rs
-        run: cargo build --release --bin hmlanguagetools-rs --features="tools"
+      - name: Build glacier-sweet
+        run: cargo build --release --bin glacier-sweet --features="tools"
 
       - name: Build WASM
-        run: make wasm-optimized
+        run: mise run wasm
 
-      - name: Upload hmlanguagetools-rs binary
+      - name: Upload glacier-sweet binary
         uses: actions/upload-artifact@v7
         with:
-          name: hmlanguagetools-rs-linux
-          path: target/release/hmlanguagetools-rs
+          name: glacier-sweet-linux
+          path: target/release/glacier-sweet
 
       - name: Upload WASM binary
         uses: actions/upload-artifact@v7
         with:
           name: tonytools-wasm
-          path: target/wasm32-unknown-unknown/release/tonytools_optimized.wasm
+          path: pkg/
 
       - name: Run Cargo tests
         run: cargo test
@@ -52,17 +42,47 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
 
       - uses: Swatinem/rust-cache@v2
 
-      - name: Build hmlanguagetools-rs
-        run: cargo build --release --bin hmlanguagetools-rs --features="tools"
+      - name: Build glacier-sweet
+        run: cargo build --release --bin glacier-sweet --features="tools"
 
-      - name: Upload hmlanguagetools-rs binary
+      - name: Upload glacier-sweet binary
         uses: actions/upload-artifact@v7
         with:
-          name: hmlanguagetools-rs-windows
-          path: target/release/hmlanguagetools-rs.exe
+          name: glacier-sweet-windows
+          path: target/release/glacier-sweet.exe
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build-linux, build-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+
+      - name: Rename the release assets
+        run: |
+          mkdir dist
+          mv artifacts/glacier-sweet-linux/glacier-sweet dist/glacier-sweet-linux
+          mv artifacts/glacier-sweet-windows/glacier-sweet.exe dist/glacier-sweet-windows.exe
+          (cd artifacts/tonytools-wasm && zip -r ../../dist/tonytools-wasm.zip .)
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          draft: true
+          fail_on_unmatched_files: true
+          files: dist/*

@@ -4,10 +4,10 @@ description = "A library for handling certain Glacier 2 formats."
 homepage = "https://tonytools.win"
 repository = "https://github.com/AnthonyFuller/tonytools-rs"
 keywords = ["glacier", "hitman"]
-authors = ["Anthony Fuller", "KingPEPSALT", "Reece Dunham"]
+authors = ["Anthony Fuller", "Reece Dunham"]
 license = "LGPL-3.0-only"
 readme = "README.md"
-version = "1.0.0"
+version = "2.0.0-pre.1"
 exclude = [".vscode/**", ".gitignore"]
 edition = "2021"
 
@@ -18,30 +18,45 @@ crate-type = ["cdylib", "rlib"]
 lto = true
 
 [features]
-tools = ["clap", "glob"]
-wasm = ["wasm-bindgen", "console_error_panic_hook"]
+tools = ["dep:clap", "dep:glob", "dep:rpkg-rs", "dep:glacier-bin1", "dep:glacier-ini", "dep:rayon", "glacier-commons/rpkg-rs"]
+wasm = ["dep:wasm-bindgen", "dep:console_error_panic_hook"]
 default = []
 
 [[bin]]
-name = "hmlanguagetools-rs"
+name = "glacier-sweet"
 required-features = ["tools"]
-path = "src/hmlanguagetools/bin.rs"
+path = "src/glaciersweet/bin.rs"
 
 [dependencies]
 bimap = "0.6.3"
-crc32fast = "1.4.0"
-once_cell = "1.19.0"
-regex-lite = "0.1.7"
-serde = { version = "1.0.197", features = ["derive"] }
-serde_json = { version = "1.0.114", features = ["preserve_order"] }
+crc32fast = "1.5.6"
+regex-lite = "0.1.9"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 extended-tea = "0.1.1"
-byteorder = "1.5.0"
-indexmap = "2.2.5"
-md5 = "0.8.0"
-bitchomp = "0.3.1"
-strum_macros = "0.27.2"
-clap = { version = "4.5.4", features = ["derive"], optional = true }
-glob = { version = "0.3.1", optional = true }
+byteorder = "1.5.1"
+indexmap = { version = "2.15.0", features = ["serde"] }
+clap = { version = "4.6.10", features = ["derive"], optional = true }
+glob = { version = "0.3.4", optional = true }
 thiserror = "2.0.11"
-wasm-bindgen = { version = "0.2", optional = true }
+wasm-bindgen = { version = "0.2.130", optional = true }
 console_error_panic_hook = { version = "0.1", optional = true }
+binrw = "0.15.2"
+bitfield-struct = "0.13.0"
+serde_with = { version = "3.25.0", default-features = false, features = ["macros"] }
+glacier-commons = { git = "https://github.com/atampy25/glacier-commons", features = ["hash-list", "macros"] }
+glacier-bin1 = { git = "https://github.com/atampy25/glacier-bin1", features = ["all-games", "WSWB"], optional = true }
+rpkg-rs = { git = "https://github.com/dafitius/rpkg-rs", package = "rpkg-rs", branch = "v2", optional = true }
+log = "0.4"
+glacier-ini = { version = "1.1.1", optional = true }
+rayon = { version = "1.10", optional = true }
+
+[dev-dependencies]
+rayon = "1.10"
+rpkg-rs = { git = "https://github.com/dafitius/rpkg-rs", package = "rpkg-rs", branch = "v2" }
+glacier-commons = { git = "https://github.com/atampy25/glacier-commons", features = ["rpkg-rs"] }
+glacier-ini = "1.1.1"
+tempfile = "3.27.0"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["-Oz", "--strip-debug", "--strip-producers", "--enable-bulk-memory", "--enable-simd", "--enable-nontrapping-float-to-int"]
